@@ -79,8 +79,16 @@ def scarica_e_cerca(sito):
         if r.status_code != 200:
             return f"ERRORE HTTP {r.status_code}"
         return " | ".join(estrai_social(r.text, r.url))
+    except requests.exceptions.ConnectTimeout:
+        return "ERRORE: timeout di connessione"
+    except requests.exceptions.ReadTimeout:
+        return "ERRORE: timeout di lettura"
+    except requests.exceptions.SSLError as e:
+        return f"ERRORE SSL: {str(e)[:150]}"
+    except requests.exceptions.ConnectionError as e:
+        return f"ERRORE CONNESSIONE: {str(e)[:200]}"
     except requests.RequestException as e:
-        return f"ERRORE: {type(e).__name__}"
+        return f"ERRORE: {type(e).__name__}: {str(e)[:150]}"
 
 
 def main():
