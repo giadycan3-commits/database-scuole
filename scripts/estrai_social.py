@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+import random
 from urllib.parse import parse_qs, quote_plus, unquote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin, urlparse
@@ -294,6 +295,10 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--correzioni", default="data/correzioni_siti.csv",
                    help="CSV con CODICESCUOLA;URL_CORRETTO che sostituisce il sito del MIM")
+    p.add_argument("--riprova-errori", action="store_true",
+                   help="Rifa solo gli istituti il cui risultato nel checkpoint \u00e8 un errore")
+    p.add_argument("--pausa", type=float, default=0.0,
+                   help="Pausa casuale (fino a N secondi) prima di ogni richiesta, per non farsi bloccare")
     p.add_argument("--limit", type=int, default=0,
                    help="Elabora solo le prime N scuole (0 = tutte). Utile per il test.")
     a = p.parse_args()
@@ -311,11 +316,23 @@ def main():
     cache = json.load(open(a.checkpoint)) if os.path.exists(a.checkpoint) else {}
     # i risultati vecchi (testo semplice) o per siti poi corretti non sono più validi
     cache = {i: v for i, v in cache.items() if isinstance(v, dict) and v.get("input") == siti.get(i, ("",))[0]}
+    if a.riprova_errori:
+        errori = [i for i, v in cache.items() if str(v.get("social", "")).startswith("ERRORE")]
+        for i in errori:
+            del cache[i]
+        print(f"Riprovo {len(errori)} istituti che avevano dato errore")
     da_fare = {i: s for i, s in siti.items() if i not in cache and s[0]}
+    ordine = list(da_fare)
+    random.shuffle(ordine)  # distribuisce le richieste su host diversi
+    da_fare = {i: da_fare[i] for i in ordine}
     print(f"Istituti da elaborare: {len(da_fare)} su {len(siti)} (già fatti: {len(cache)})")
 
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
-        futuri = {ex.submit(risolvi_sito, s[0], i): i for i, s in da_fare.items()}
+        def lavora(url, codice):
+            if a.pausa:
+                time.sleep(random.uniform(0, a.pausa))
+            return risolvi_sito(url, codice)
+        futuri = {ex.submit(lavora, s[0], i): i for i, s in da_fare.items()}
         for n, f in enumerate(as_completed(futuri), 1):
             i = futuri[f]
             try:

@@ -7,6 +7,18 @@ on:
         description: "Numero di scuole da elaborare (0 = tutte)"
         required: false
         default: "0"
+      riprova_errori:
+        description: "true = rifai solo gli istituti andati in errore (usa data/social_checkpoint.json)"
+        required: false
+        default: "false"
+      workers:
+        description: "Richieste in parallelo"
+        required: false
+        default: "16"
+      pausa:
+        description: "Pausa casuale massima (secondi) prima di ogni richiesta"
+        required: false
+        default: "0"
 
 jobs:
   social:
@@ -24,12 +36,20 @@ jobs:
 
       - name: Cerca i link ai social
         run: |
+          mkdir -p risultati
+          RIPROVA=""
+          if [ "${{ github.event.inputs.riprova_errori }}" = "true" ]; then
+            cp data/social_checkpoint.json risultati/social_checkpoint.json
+            RIPROVA="--riprova-errori"
+          fi
           python scripts/estrai_social.py \
             --input data/scuole_statali_italia.xlsx \
             --output risultati/scuole_statali_social.xlsx \
             --checkpoint risultati/social_checkpoint.json \
-            --workers 16 \
-            --limit "${{ github.event.inputs.limit }}"
+            --workers "${{ github.event.inputs.workers }}" \
+            --pausa "${{ github.event.inputs.pausa }}" \
+            --limit "${{ github.event.inputs.limit }}" \
+            $RIPROVA
 
       - name: Salva il risultato
         uses: actions/upload-artifact@v4
