@@ -7,10 +7,6 @@ on:
         description: "Numero di scuole da elaborare (0 = tutte)"
         required: false
         default: "0"
-      max_ricerche:
-        description: "Massimo di ricerche web del sito per le scuole con sito non funzionante (0 = tutte)"
-        required: false
-        default: "40"
 
 jobs:
   social:
@@ -33,7 +29,7 @@ jobs:
             --output risultati/scuole_statali_social.xlsx \
             --checkpoint risultati/social_checkpoint.json \
             --workers 16 \
-            --limit "${{ github.event.inputs.limit }}" --cerca-sito --max-ricerche "${{ github.event.inputs.max_ricerche }}"
+            --limit "${{ github.event.inputs.limit }}"
 
       - name: Salva il risultato
         uses: actions/upload-artifact@v4

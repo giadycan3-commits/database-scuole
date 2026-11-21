@@ -204,6 +204,75 @@ def carica_correzioni(percorso):
             for _, r in c.iterrows() if r["CODICESCUOLA"].strip() and r["URL_CORRETTO"].strip()}
 
 
+def varianti_url(url):
+    """L'indirizzo del MIM e, se possibile, la variante .edu.it (molte scuole sono passate da .gov.it / .it a .edu.it)."""
+    out = [url]
+    host = (urlparse(url).netloc or "").lower()
+    if host.endswith(".edu.it") or not host.endswith(".it"):
+        return out
+    base = host[:-len(".gov.it")] if host.endswith(".gov.it") else host[:-len(".it")]
+    for h in (base + ".edu.it",):
+        v = f"https://{h}/"
+        if v not in out:
+            out.append(v)
+    return out
+
+
+def risolvi_sito(url, codice_istituto):
+    """Prova l'indirizzo e le sue varianti. Restituisce un dict con sito usato, social, origine e verifica."""
+    primo_errore = None
+    for n, u in enumerate(varianti_url(url)):
+        try:
+            r = requests.get(u, headers=HEADERS, timeout=15, allow_redirects=True)
+        except requests.exceptions.ConnectTimeout:
+            esito = "ERRORE: timeout di connessione"
+        except requests.exceptions.ReadTimeout:
+            esito = "ERRORE: timeout di lettura"
+        except requests.exceptions.SSLError as e:
+            esito = f"ERRORE SSL: {str(e)[:150]}"
+        except requests.exceptions.ConnectionError as e:
+            esito = f"ERRORE CONNESSIONE: {str(e)[:200]}"
+        except requests.RequestException as e:
+            esito = f"ERRORE: {type(e).__name__}: {str(e)[:150]}"
+        else:
+            if r.status_code != 200:
+                esito = f"ERRORE HTTP {r.status_code}"
+            else:
+                trovato = codice_istituto.upper() in r.text.upper()
+                return {
+                    "sito": r.url,
+                    "social": " | ".join(estrai_social(r.text, r.url)),
+                    "variante": n > 0,
+                    "verifica": "codice istituto trovato" if trovato else "codice istituto NON trovato nella home",
+                }
+        primo_errore = primo_errore or esito
+    return {"sito": url, "social": primo_errore, "variante": False, "verifica": ""}
+
+
+def sito_per_istituto(df, corr):
+    """Un sito per ogni istituto di riferimento: correzione manuale > sito della sede > sito più frequente tra i plessi."""
+    inst = {c: (i or c) for c, i in zip(df["CODICESCUOLA"], df["CODICEISTITUTORIFERIMENTO"])}
+    gruppi = {}
+    for c, i in inst.items():
+        gruppi.setdefault(i, []).append(c)
+    sito_riga = dict(zip(df["CODICESCUOLA"], df["SITOWEBSCUOLA"]))
+    risultato = {}
+    for i, membri in gruppi.items():
+        if i in corr:
+            risultato[i] = (corr[i], "corretto a mano")
+        elif any(m in corr for m in membri):
+            risultato[i] = (corr[next(m for m in membri if m in corr)], "corretto a mano")
+        else:
+            propri = normalizza_url(sito_riga.get(i, ""))
+            if propri:
+                risultato[i] = (propri, "MIM")
+            else:
+                from collections import Counter
+                altri = Counter(u for u in (normalizza_url(sito_riga.get(m, "")) for m in membri) if u)
+                risultato[i] = (altri.most_common(1)[0][0], "MIM (da un plesso)") if altri else ("", "MIM")
+    return inst, risultato
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True, help="xlsx con il foglio 'Tutte le scuole'")
@@ -212,82 +281,51 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--correzioni", default="data/correzioni_siti.csv",
                    help="CSV con CODICESCUOLA;URL_CORRETTO che sostituisce il sito del MIM")
-    p.add_argument("--cerca-sito", action="store_true",
-                   help="Per le scuole il cui sito non risponde, cerca il sito con una ricerca web")
-    p.add_argument("--pausa", type=float, default=3.0, help="Secondi tra una ricerca e l'altra")
-    p.add_argument("--max-ricerche", type=int, default=0, help="Massimo di ricerche (0 = tutte)")
     p.add_argument("--limit", type=int, default=0,
                    help="Elabora solo le prime N scuole (0 = tutte). Utile per il test.")
     a = p.parse_args()
     for percorso in (a.output, a.checkpoint):
-        cartella = os.path.dirname(os.path.abspath(percorso))
-        os.makedirs(cartella, exist_ok=True)
+        os.makedirs(os.path.dirname(os.path.abspath(percorso)), exist_ok=True)
 
     df = pd.read_excel(a.input, sheet_name="Tutte le scuole", dtype=str).fillna("")
     if a.limit:
         df = df.head(a.limit).copy()
         print(f"Modalità test: prime {len(df)} scuole")
-    cache = json.load(open(a.checkpoint)) if os.path.exists(a.checkpoint) else {}
     corr = carica_correzioni(a.correzioni)
     print(f"Correzioni manuali caricate: {len(corr)}")
-    siti = {c: (corr[c] if c in corr else s)
-            for c, s in zip(df["CODICESCUOLA"], df["SITOWEBSCUOLA"])}
-    origine = {c: ("corretto a mano" if c in corr else "MIM") for c in siti}
-    # Le correzioni nuove sostituiscono eventuali risultati già in cache
-    for c in corr:
-        cache.pop(c, None)
-    da_fare = {c: s for c, s in siti.items() if c not in cache}
-    print(f"Da elaborare: {len(da_fare)} (già fatte: {len(cache)})")
+    inst, siti = sito_per_istituto(df, corr)
+
+    cache = json.load(open(a.checkpoint)) if os.path.exists(a.checkpoint) else {}
+    # i risultati vecchi (testo semplice) o per siti poi corretti non sono più validi
+    cache = {i: v for i, v in cache.items() if isinstance(v, dict) and v.get("input") == siti.get(i, ("",))[0]}
+    da_fare = {i: s for i, s in siti.items() if i not in cache and s[0]}
+    print(f"Istituti da elaborare: {len(da_fare)} su {len(siti)} (già fatti: {len(cache)})")
 
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
-        futuri = {ex.submit(scarica_e_cerca, s): c for c, s in da_fare.items()}
-        for i, f in enumerate(as_completed(futuri), 1):
-            cache[futuri[f]] = f.result()
-            if i % 500 == 0:
+        futuri = {ex.submit(risolvi_sito, s[0], i): i for i, s in da_fare.items()}
+        for n, f in enumerate(as_completed(futuri), 1):
+            i = futuri[f]
+            cache[i] = dict(f.result(), input=siti[i][0])
+            if n % 500 == 0:
                 json.dump(cache, open(a.checkpoint, "w"))
-                print(i, "fatte")
+                print(n, "fatti")
                 time.sleep(0.5)
     json.dump(cache, open(a.checkpoint, "w"))
 
-    if a.cerca_sito:
-        ric_file = a.checkpoint.replace(".json", "_ricerca.json")
-        ricerche = json.load(open(ric_file)) if os.path.exists(ric_file) else {}
-        info = {r.CODICESCUOLA: (r.DENOMINAZIONESCUOLA, r.DESCRIZIONECOMUNE) for r in df.itertuples()}
-        guasti = [c for c in siti if c not in corr and (
-            cache.get(c, "").startswith("ERRORE") or not normalizza_url(siti[c]))]
-        guasti = [c for c in guasti if c not in ricerche]
-        if a.max_ricerche:
-            guasti = guasti[:a.max_ricerche]
-        print(f"Ricerca del sito per {len(guasti)} scuole")
-        for i, c in enumerate(guasti, 1):
-            url, esito = trova_sito(c, *info[c])
-            if esito == "bloccata":
-                print("Ricerca bloccata dal motore: mi fermo e salvo quanto fatto")
-                break
-            ricerche[c] = [url, esito]
-            if url:
-                siti[c] = url
-                origine[c] = ("trovato da ricerca (codice verificato)" if esito == "codice"
-                              else "trovato da ricerca (da verificare)")
-                cache[c] = scarica_e_cerca(url)
-            if i % 50 == 0:
-                json.dump(ricerche, open(ric_file, "w"))
-                json.dump(cache, open(a.checkpoint, "w"))
-                print(i, "ricerche fatte")
-            time.sleep(a.pausa)
-        json.dump(ricerche, open(ric_file, "w"))
-        json.dump(cache, open(a.checkpoint, "w"))
-        # riapplica i siti trovati nelle esecuzioni precedenti
-        for c, (url, esito) in ricerche.items():
-            if url and c in siti and origine.get(c) == "MIM":
-                siti[c] = url
-                origine[c] = ("trovato da ricerca (codice verificato)" if esito == "codice"
-                              else "trovato da ricerca (da verificare)")
+    def campo(c, chiave, default=""):
+        return cache.get(inst[c], {}).get(chiave, default)
 
-    df["Sito usato"] = df["CODICESCUOLA"].map(
-        lambda c: normalizza_url(siti.get(c, "")) or "")
-    df["Origine sito"] = df["CODICESCUOLA"].map(origine).fillna("")
-    df["Social"] = df["CODICESCUOLA"].map(cache).fillna("")
+    def origine(c):
+        o = siti[inst[c]][1]
+        if cache.get(inst[c], {}).get("variante"):
+            o += " + variante .edu.it"
+        return o
+
+    df["Istituto di riferimento"] = df["CODICESCUOLA"].map(lambda c: inst[c])
+    df["Sito usato"] = df["CODICESCUOLA"].map(lambda c: campo(c, "sito") or siti[inst[c]][0])
+    df["Origine sito"] = df["CODICESCUOLA"].map(origine)
+    df["Verifica sito"] = df["CODICESCUOLA"].map(lambda c: campo(c, "verifica"))
+    df["Social"] = df["CODICESCUOLA"].map(lambda c: campo(c, "social"))
     df.to_excel(a.output, index=False, sheet_name="Tutte le scuole")
     print("Salvato", a.output)
 
