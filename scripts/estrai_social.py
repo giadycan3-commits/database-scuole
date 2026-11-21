@@ -91,12 +91,23 @@ def scarica_e_cerca(sito):
         return f"ERRORE: {type(e).__name__}: {str(e)[:150]}"
 
 
+def carica_correzioni(percorso):
+    """Legge correzioni_siti.csv (separatore ';') -> {codice: url}. Ignora righe senza URL."""
+    if not percorso or not os.path.exists(percorso):
+        return {}
+    c = pd.read_csv(percorso, sep=";", dtype=str).fillna("")
+    return {r["CODICESCUOLA"].strip(): r["URL_CORRETTO"].strip()
+            for _, r in c.iterrows() if r["CODICESCUOLA"].strip() and r["URL_CORRETTO"].strip()}
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--input", required=True, help="xlsx con il foglio 'Tutte le scuole'")
     p.add_argument("--output", default="scuole_statali_social.xlsx")
     p.add_argument("--checkpoint", default="social_checkpoint.json")
     p.add_argument("--workers", type=int, default=16)
+    p.add_argument("--correzioni", default="data/correzioni_siti.csv",
+                   help="CSV con CODICESCUOLA;URL_CORRETTO che sostituisce il sito del MIM")
     p.add_argument("--limit", type=int, default=0,
                    help="Elabora solo le prime N scuole (0 = tutte). Utile per il test.")
     a = p.parse_args()
@@ -109,7 +120,15 @@ def main():
         df = df.head(a.limit).copy()
         print(f"Modalità test: prime {len(df)} scuole")
     cache = json.load(open(a.checkpoint)) if os.path.exists(a.checkpoint) else {}
-    da_fare = {c: s for c, s in zip(df["CODICESCUOLA"], df["SITOWEBSCUOLA"]) if c not in cache}
+    corr = carica_correzioni(a.correzioni)
+    print(f"Correzioni manuali caricate: {len(corr)}")
+    siti = {c: (corr[c] if c in corr else s)
+            for c, s in zip(df["CODICESCUOLA"], df["SITOWEBSCUOLA"])}
+    origine = {c: ("corretto a mano" if c in corr else "MIM") for c in siti}
+    # Le correzioni nuove sostituiscono eventuali risultati già in cache
+    for c in corr:
+        cache.pop(c, None)
+    da_fare = {c: s for c, s in siti.items() if c not in cache}
     print(f"Da elaborare: {len(da_fare)} (già fatte: {len(cache)})")
 
     with ThreadPoolExecutor(max_workers=a.workers) as ex:
@@ -122,6 +141,9 @@ def main():
                 time.sleep(0.5)
     json.dump(cache, open(a.checkpoint, "w"))
 
+    df["Sito usato"] = df["CODICESCUOLA"].map(
+        lambda c: normalizza_url(siti.get(c, "")) or "")
+    df["Origine sito"] = df["CODICESCUOLA"].map(origine).fillna("")
     df["Social"] = df["CODICESCUOLA"].map(cache).fillna("")
     df.to_excel(a.output, index=False, sheet_name="Tutte le scuole")
     print("Salvato", a.output)
