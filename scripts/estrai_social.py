@@ -48,16 +48,25 @@ def estrai_social(html, base_url):
             continue
         for nome, pattern in SOCIAL.items():
             if pattern.search(href) and nome not in trovati:
-                trovati[nome] = href.split("?")[0].rstrip("/")
+                if "profile.php" in href:
+                    trovati[nome] = href.rstrip("/")
+                else:
+                    trovati[nome] = href.split("?")[0].rstrip("/")
     return [f"{k}: {v}" for k, v in trovati.items()]
 
 
 def normalizza_url(sito):
+    """Corregge gli errori di scrittura più comuni nei dati del MIM."""
     s = (sito or "").strip()
     if not s or s.lower() == "non disponibile":
         return None
-    if not s.startswith(("http://", "https://")):
-        s = "https://" + s
+    # Domini di posta certificata (PEC) non sono siti web
+    if ".pec." in s.lower():
+        return None
+    # "https//sito" e "http//sito" senza i due punti
+    s = re.sub(r"^(https?)//+", r"\1://", s, flags=re.I)
+    if not re.match(r"^https?://", s, flags=re.I):
+        s = "https://" + s.lstrip("/")
     return s if urlparse(s).netloc else None
 
 
