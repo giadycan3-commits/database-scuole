@@ -47,6 +47,9 @@ def estrai_social(html, base_url):
         href = urljoin(base_url, a["href"].strip())
         if ESCLUDI.search(href):
             continue
+        pu = urlparse(href)
+        if not pu.path.strip("/") and "id=" not in pu.query:
+            continue  # link alla sola home del social, non a un profilo
         for nome, pattern in SOCIAL.items():
             if pattern.search(href) and nome not in trovati:
                 if "profile.php" in href:
@@ -224,6 +227,9 @@ def risolvi_sito(url, codice_istituto):
     for n, u in enumerate(varianti_url(url)):
         try:
             r = requests.get(u, headers=HEADERS, timeout=15, allow_redirects=True)
+            if r.status_code in (429, 503, 509):  # limite di banda / sovraccarico: un nuovo tentativo
+                time.sleep(8)
+                r = requests.get(u, headers=HEADERS, timeout=15, allow_redirects=True)
         except requests.exceptions.ConnectTimeout:
             esito = "ERRORE: timeout di connessione"
         except requests.exceptions.ReadTimeout:
