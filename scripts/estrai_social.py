@@ -17,6 +17,7 @@ import json
 import os
 import re
 import time
+from urllib.parse import parse_qs, quote_plus, unquote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from urllib.parse import urljoin, urlparse
 
@@ -91,6 +92,69 @@ def scarica_e_cerca(sito):
         return f"ERRORE: {type(e).__name__}: {str(e)[:150]}"
 
 
+ESCLUDI_DOMINI = ("istruzione.it", "miur.gov.it", "governo.it", "gov.it/", "regione.", "comune.",
+                  "usr.", "indire.it", "invalsi.it", "scuolainchiaro", "cercalatuascuola")
+STOP = {"IC", "I.C.", "ISTITUTO", "COMPRENSIVO", "SCUOLA", "DI", "DEL", "DELLA", "DE", "E", "D.D.",
+        "CIRCOLO", "SUPERIORE", "STATALE", "LICEO", "I.I.S.", "IIS", "ITI", "IPSIA", "IST."}
+
+
+def _dominio_scolastico(url):
+    host = (urlparse(url).netloc or "").lower()
+    if not (host.endswith(".edu.it") or host.endswith(".gov.it")):
+        return False
+    return not any(x in host for x in ESCLUDI_DOMINI)
+
+
+def cerca_candidati(denominazione, comune):
+    """Cerca su DuckDuckGo (versione HTML) e restituisce fino a 4 URL con dominio .edu.it/.gov.it."""
+    q = quote_plus(f"{denominazione} {comune} sito ufficiale")
+    try:
+        r = requests.get(f"https://html.duckduckgo.com/html/?q={q}", headers=HEADERS, timeout=20)
+        if r.status_code != 200:
+            return None  # None = ricerca bloccata, diverso da "nessun risultato"
+    except requests.RequestException:
+        return None
+    soup = BeautifulSoup(r.text, "html.parser")
+    out = []
+    for a in soup.select("a.result__a"):
+        href = a.get("href", "")
+        if "uddg=" in href:
+            href = unquote(parse_qs(urlparse(href).query).get("uddg", [""])[0])
+        if href.startswith("http") and _dominio_scolastico(href):
+            radice = "{0.scheme}://{0.netloc}/".format(urlparse(href))
+            if radice not in out:
+                out.append(radice)
+    return out[:4]
+
+
+def verifica_candidato(url, codice, denominazione, comune):
+    """'codice' se nella home compare il codice meccanografico, 'nome' se compaiono comune e nome, altrimenti None."""
+    try:
+        r = requests.get(url, headers=HEADERS, timeout=15)
+        if r.status_code != 200:
+            return None, None
+    except requests.RequestException:
+        return None, None
+    testo = r.text.upper()
+    if codice.upper() in testo:
+        return "codice", r.url
+    parole = [w for w in re.findall(r"[A-ZÀ-Ü]{4,}", denominazione.upper()) if w not in STOP]
+    if comune.upper() in testo and parole and all(w in testo for w in parole[:2]):
+        return "nome", r.url
+    return None, None
+
+
+def trova_sito(codice, denominazione, comune):
+    cand = cerca_candidati(denominazione, comune)
+    if cand is None:
+        return None, "bloccata"
+    for url in cand:
+        esito, finale = verifica_candidato(url, codice, denominazione, comune)
+        if esito:
+            return finale, esito
+    return "", "nessuno"
+
+
 def carica_correzioni(percorso):
     """Legge correzioni_siti.csv (separatore ';') -> {codice: url}. Ignora righe senza URL."""
     if not percorso or not os.path.exists(percorso):
@@ -108,6 +172,10 @@ def main():
     p.add_argument("--workers", type=int, default=16)
     p.add_argument("--correzioni", default="data/correzioni_siti.csv",
                    help="CSV con CODICESCUOLA;URL_CORRETTO che sostituisce il sito del MIM")
+    p.add_argument("--cerca-sito", action="store_true",
+                   help="Per le scuole il cui sito non risponde, cerca il sito con una ricerca web")
+    p.add_argument("--pausa", type=float, default=3.0, help="Secondi tra una ricerca e l'altra")
+    p.add_argument("--max-ricerche", type=int, default=0, help="Massimo di ricerche (0 = tutte)")
     p.add_argument("--limit", type=int, default=0,
                    help="Elabora solo le prime N scuole (0 = tutte). Utile per il test.")
     a = p.parse_args()
@@ -140,6 +208,41 @@ def main():
                 print(i, "fatte")
                 time.sleep(0.5)
     json.dump(cache, open(a.checkpoint, "w"))
+
+    if a.cerca_sito:
+        ric_file = a.checkpoint.replace(".json", "_ricerca.json")
+        ricerche = json.load(open(ric_file)) if os.path.exists(ric_file) else {}
+        info = {r.CODICESCUOLA: (r.DENOMINAZIONESCUOLA, r.DESCRIZIONECOMUNE) for r in df.itertuples()}
+        guasti = [c for c in siti if c not in corr and (
+            cache.get(c, "").startswith("ERRORE") or not normalizza_url(siti[c]))]
+        guasti = [c for c in guasti if c not in ricerche]
+        if a.max_ricerche:
+            guasti = guasti[:a.max_ricerche]
+        print(f"Ricerca del sito per {len(guasti)} scuole")
+        for i, c in enumerate(guasti, 1):
+            url, esito = trova_sito(c, *info[c])
+            if esito == "bloccata":
+                print("Ricerca bloccata dal motore: mi fermo e salvo quanto fatto")
+                break
+            ricerche[c] = [url, esito]
+            if url:
+                siti[c] = url
+                origine[c] = ("trovato da ricerca (codice verificato)" if esito == "codice"
+                              else "trovato da ricerca (da verificare)")
+                cache[c] = scarica_e_cerca(url)
+            if i % 50 == 0:
+                json.dump(ricerche, open(ric_file, "w"))
+                json.dump(cache, open(a.checkpoint, "w"))
+                print(i, "ricerche fatte")
+            time.sleep(a.pausa)
+        json.dump(ricerche, open(ric_file, "w"))
+        json.dump(cache, open(a.checkpoint, "w"))
+        # riapplica i siti trovati nelle esecuzioni precedenti
+        for c, (url, esito) in ricerche.items():
+            if url and c in siti and origine.get(c) == "MIM":
+                siti[c] = url
+                origine[c] = ("trovato da ricerca (codice verificato)" if esito == "codice"
+                              else "trovato da ricerca (da verificare)")
 
     df["Sito usato"] = df["CODICESCUOLA"].map(
         lambda c: normalizza_url(siti.get(c, "")) or "")
