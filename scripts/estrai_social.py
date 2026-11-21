@@ -67,8 +67,15 @@ def normalizza_url(sito):
     # Domini di posta certificata (PEC) non sono siti web
     if ".pec." in s.lower():
         return None
+    # link incollato in formato markdown: [testo](https://sito)
+    m = re.search(r"\]\((https?://[^)\s]+)\)", s)
+    if m:
+        s = m.group(1)
+    s = s.replace("[", "").replace("]", "").replace(" ", "")
+    s = re.sub(r"\.{2,}", ".", s)
     # "https//sito" e "http//sito" senza i due punti
     s = re.sub(r"^(https?)//+", r"\1://", s, flags=re.I)
+    s = re.sub(r"^ht+ps?:?/+", "https://", s, flags=re.I)  # "htpp/", "htttp://" ...
     if not re.match(r"^https?://", s, flags=re.I):
         s = "https://" + s.lstrip("/")
     return s if urlparse(s).netloc else None
@@ -238,7 +245,7 @@ def risolvi_sito(url, codice_istituto):
             esito = f"ERRORE SSL: {str(e)[:150]}"
         except requests.exceptions.ConnectionError as e:
             esito = f"ERRORE CONNESSIONE: {str(e)[:200]}"
-        except requests.RequestException as e:
+        except Exception as e:  # anche errori di libreria (indirizzi malformati)
             esito = f"ERRORE: {type(e).__name__}: {str(e)[:150]}"
         else:
             if r.status_code != 200:
@@ -311,7 +318,12 @@ def main():
         futuri = {ex.submit(risolvi_sito, s[0], i): i for i, s in da_fare.items()}
         for n, f in enumerate(as_completed(futuri), 1):
             i = futuri[f]
-            cache[i] = dict(f.result(), input=siti[i][0])
+            try:
+                risultato = f.result()
+            except Exception as e:
+                risultato = {"sito": siti[i][0], "social": f"ERRORE: {type(e).__name__}: {str(e)[:150]}",
+                             "variante": False, "verifica": ""}
+            cache[i] = dict(risultato, input=siti[i][0])
             if n % 500 == 0:
                 json.dump(cache, open(a.checkpoint, "w"))
                 print(n, "fatti")
