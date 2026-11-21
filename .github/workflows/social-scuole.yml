@@ -1,0 +1,39 @@
+name: Cerca social delle scuole statali
+
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Numero di scuole da elaborare (0 = tutte)"
+        required: false
+        default: "0"
+
+jobs:
+  social:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installa le librerie
+        run: pip install pandas openpyxl requests beautifulsoup4
+
+      - name: Cerca i link ai social
+        run: |
+          python scripts/estrai_social.py \
+            --input data/scuole_statali_italia.xlsx \
+            --output risultati/scuole_statali_social.xlsx \
+            --checkpoint risultati/social_checkpoint.json \
+            --workers 16 \
+            --limit "${{ github.event.inputs.limit }}"
+
+      - name: Salva il risultato
+        uses: actions/upload-artifact@v4
+        with:
+          name: scuole-statali-social
+          path: risultati/
+          retention-days: 30
