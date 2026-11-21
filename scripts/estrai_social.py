@@ -83,6 +83,9 @@ def main():
     p.add_argument("--limit", type=int, default=0,
                    help="Elabora solo le prime N scuole (0 = tutte). Utile per il test.")
     a = p.parse_args()
+    for percorso in (a.output, a.checkpoint):
+        cartella = os.path.dirname(os.path.abspath(percorso))
+        os.makedirs(cartella, exist_ok=True)
 
     df = pd.read_excel(a.input, sheet_name="Tutte le scuole", dtype=str).fillna("")
     if a.limit:
