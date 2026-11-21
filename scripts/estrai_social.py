@@ -105,26 +105,66 @@ def _dominio_scolastico(url):
     return not any(x in host for x in ESCLUDI_DOMINI)
 
 
-def cerca_candidati(denominazione, comune):
-    """Cerca su DuckDuckGo (versione HTML) e restituisce fino a 4 URL con dominio .edu.it/.gov.it."""
-    q = quote_plus(f"{denominazione} {comune} sito ufficiale")
-    try:
-        r = requests.get(f"https://html.duckduckgo.com/html/?q={q}", headers=HEADERS, timeout=20)
-        if r.status_code != 200:
-            return None  # None = ricerca bloccata, diverso da "nessun risultato"
-    except requests.RequestException:
-        return None
-    soup = BeautifulSoup(r.text, "html.parser")
+def _decodifica_bing(href):
+    """I link di Bing possono essere redirect 'bing.com/ck/a?...&u=a1<base64>'."""
+    import base64
+    if "bing.com/ck/a" in href:
+        u = parse_qs(urlparse(href).query).get("u", [""])[0]
+        if u.startswith("a1"):
+            b = u[2:]
+            try:
+                return base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)).decode()
+            except Exception:
+                return ""
+    return href
+
+
+def _raccogli(links):
     out = []
-    for a in soup.select("a.result__a"):
-        href = a.get("href", "")
-        if "uddg=" in href:
-            href = unquote(parse_qs(urlparse(href).query).get("uddg", [""])[0])
+    for href in links:
         if href.startswith("http") and _dominio_scolastico(href):
             radice = "{0.scheme}://{0.netloc}/".format(urlparse(href))
             if radice not in out:
                 out.append(radice)
     return out[:4]
+
+
+def cerca_candidati(denominazione, comune):
+    """Cerca prima su Bing poi su DuckDuckGo. Restituisce fino a 4 URL .edu.it/.gov.it,
+    oppure None se tutti i motori rifiutano la richiesta."""
+    q = quote_plus(f"{denominazione} {comune} sito ufficiale")
+    risposto = False
+    # Bing
+    try:
+        r = requests.get(f"https://www.bing.com/search?q={q}&setlang=it&cc=IT", headers=HEADERS, timeout=20)
+        if r.status_code == 200 and "b_algo" in r.text:
+            risposto = True
+            soup = BeautifulSoup(r.text, "html.parser")
+            links = [_decodifica_bing(a.get("href", "")) for a in soup.select("li.b_algo h2 a")]
+            out = _raccogli(links)
+            if out:
+                return out
+        else:
+            print("Bing: stato", r.status_code, "b_algo" in r.text, flush=True)
+    except requests.RequestException as e:
+        print("Bing: errore", type(e).__name__, flush=True)
+    # DuckDuckGo
+    try:
+        r = requests.get(f"https://html.duckduckgo.com/html/?q={q}", headers=HEADERS, timeout=20)
+        if r.status_code == 200 and "result__a" in r.text:
+            risposto = True
+            soup = BeautifulSoup(r.text, "html.parser")
+            links = []
+            for a in soup.select("a.result__a"):
+                href = a.get("href", "")
+                if "uddg=" in href:
+                    href = unquote(parse_qs(urlparse(href).query).get("uddg", [""])[0])
+                links.append(href)
+            return _raccogli(links)
+        print("DuckDuckGo: stato", r.status_code, flush=True)
+    except requests.RequestException as e:
+        print("DuckDuckGo: errore", type(e).__name__, flush=True)
+    return [] if risposto else None
 
 
 def verifica_candidato(url, codice, denominazione, comune):
