@@ -1,0 +1,170 @@
+ordine,regione_slug,REGIONE,righe,byte
+infanzia,abruzzo,ABRUZZO,468,148539
+infanzia,basilicata,BASILICATA,217,67536
+infanzia,calabria,CALABRIA,872,271807
+infanzia,campania,CAMPANIA,1552,469740
+infanzia,emilia-romagna,EMILIA ROMAGNA,745,204676
+infanzia,friuli-venezia-g,FRIULI-VENEZIA G.,297,83369
+infanzia,lazio,LAZIO,1063,297316
+infanzia,liguria,LIGURIA,326,90324
+infanzia,lombardia,LOMBARDIA,1336,366452
+infanzia,marche,MARCHE,488,140162
+infanzia,molise,MOLISE,126,43581
+infanzia,piemonte,PIEMONTE,1104,311622
+infanzia,puglia,PUGLIA,943,297266
+infanzia,sardegna,SARDEGNA,519,146332
+infanzia,sicilia,SICILIA,1556,450619
+infanzia,toscana,TOSCANA,941,255580
+infanzia,umbria,UMBRIA,314,93673
+infanzia,veneto,VENETO,618,163691
+primaria,abruzzo,ABRUZZO,419,135978
+primaria,basilicata,BASILICATA,194,60792
+primaria,calabria,CALABRIA,831,260633
+primaria,campania,CAMPANIA,1541,468602
+primaria,emilia-romagna,EMILIA ROMAGNA,977,264928
+primaria,friuli-venezia-g,FRIULI-VENEZIA G.,365,103345
+primaria,lazio,LAZIO,1148,318315
+primaria,liguria,LIGURIA,432,120461
+primaria,lombardia,LOMBARDIA,2167,595067
+primaria,marche,MARCHE,438,127710
+primaria,molise,MOLISE,133,46179
+primaria,piemonte,PIEMONTE,1262,358296
+primaria,puglia,PUGLIA,760,241309
+primaria,sardegna,SARDEGNA,509,142193
+primaria,sicilia,SICILIA,1444,423246
+primaria,toscana,TOSCANA,943,258407
+primaria,umbria,UMBRIA,305,91934
+primaria,veneto,VENETO,1325,354309
+secondaria-i-grado,abruzzo,ABRUZZO,220,71887
+secondaria-i-grado,basilicata,BASILICATA,139,44613
+secondaria-i-grado,calabria,CALABRIA,425,134205
+secondaria-i-grado,campania,CAMPANIA,776,239719
+secondaria-i-grado,emilia-romagna,EMILIA ROMAGNA,454,124847
+secondaria-i-grado,friuli-venezia-g,FRIULI-VENEZIA G.,163,47319
+secondaria-i-grado,lazio,LAZIO,583,165494
+secondaria-i-grado,liguria,LIGURIA,176,50599
+secondaria-i-grado,lombardia,LOMBARDIA,1132,317020
+secondaria-i-grado,marche,MARCHE,233,68936
+secondaria-i-grado,molise,MOLISE,86,28993
+secondaria-i-grado,piemonte,PIEMONTE,549,157286
+secondaria-i-grado,puglia,PUGLIA,432,139284
+secondaria-i-grado,sardegna,SARDEGNA,323,95413
+secondaria-i-grado,sicilia,SICILIA,672,199606
+secondaria-i-grado,toscana,TOSCANA,430,120724
+secondaria-i-grado,umbria,UMBRIA,123,38518
+secondaria-i-grado,veneto,VENETO,580,158292
+istituto-comprensivo,abruzzo,ABRUZZO,115,38002
+istituto-comprensivo,basilicata,BASILICATA,50,16309
+istituto-comprensivo,calabria,CALABRIA,174,56752
+istituto-comprensivo,campania,CAMPANIA,490,154020
+istituto-comprensivo,emilia-romagna,EMILIA ROMAGNA,306,85173
+istituto-comprensivo,friuli-venezia-g,FRIULI-VENEZIA G.,93,26639
+istituto-comprensivo,lazio,LAZIO,435,122651
+istituto-comprensivo,liguria,LIGURIA,104,28498
+istituto-comprensivo,lombardia,LOMBARDIA,748,209571
+istituto-comprensivo,marche,MARCHE,134,39932
+istituto-comprensivo,molise,MOLISE,31,11460
+istituto-comprensivo,piemonte,PIEMONTE,338,96470
+istituto-comprensivo,puglia,PUGLIA,332,111267
+istituto-comprensivo,sardegna,SARDEGNA,128,37342
+istituto-comprensivo,sicilia,SICILIA,467,141708
+istituto-comprensivo,toscana,TOSCANA,287,81055
+istituto-comprensivo,umbria,UMBRIA,67,21255
+istituto-comprensivo,veneto,VENETO,358,97238
+licei,abruzzo,ABRUZZO,63,25195
+licei,basilicata,BASILICATA,45,18653
+licei,calabria,CALABRIA,129,51401
+licei,campania,CAMPANIA,311,111207
+licei,emilia-romagna,EMILIA ROMAGNA,109,39026
+licei,friuli-venezia-g,FRIULI-VENEZIA G.,46,17207
+licei,lazio,LAZIO,218,70190
+licei,liguria,LIGURIA,52,17769
+licei,lombardia,LOMBARDIA,251,82178
+licei,marche,MARCHE,58,21312
+licei,molise,MOLISE,24,9505
+licei,piemonte,PIEMONTE,138,45631
+licei,puglia,PUGLIA,167,61892
+licei,sardegna,SARDEGNA,87,29101
+licei,sicilia,SICILIA,255,86670
+licei,toscana,TOSCANA,143,49433
+licei,umbria,UMBRIA,39,14922
+licei,veneto,VENETO,134,43713
+istituti-tecnici,abruzzo,ABRUZZO,61,23192
+istituti-tecnici,basilicata,BASILICATA,49,18811
+istituti-tecnici,calabria,CALABRIA,156,61533
+istituti-tecnici,campania,CAMPANIA,306,114473
+istituti-tecnici,emilia-romagna,EMILIA ROMAGNA,151,55125
+istituti-tecnici,friuli-venezia-g,FRIULI-VENEZIA G.,65,23217
+istituti-tecnici,lazio,LAZIO,253,84110
+istituti-tecnici,liguria,LIGURIA,65,22445
+istituti-tecnici,lombardia,LOMBARDIA,319,108813
+istituti-tecnici,marche,MARCHE,77,29739
+istituti-tecnici,molise,MOLISE,22,9349
+istituti-tecnici,piemonte,PIEMONTE,184,62496
+istituti-tecnici,puglia,PUGLIA,203,79173
+istituti-tecnici,sardegna,SARDEGNA,124,44258
+istituti-tecnici,sicilia,SICILIA,277,94433
+istituti-tecnici,toscana,TOSCANA,160,58136
+istituti-tecnici,umbria,UMBRIA,40,15833
+istituti-tecnici,veneto,VENETO,177,61677
+istituti-professionali,abruzzo,ABRUZZO,33,12962
+istituti-professionali,basilicata,BASILICATA,45,17494
+istituti-professionali,calabria,CALABRIA,128,51197
+istituti-professionali,campania,CAMPANIA,289,114658
+istituti-professionali,emilia-romagna,EMILIA ROMAGNA,156,63327
+istituti-professionali,friuli-venezia-g,FRIULI-VENEZIA G.,38,14129
+istituti-professionali,lazio,LAZIO,160,58619
+istituti-professionali,liguria,LIGURIA,62,22804
+istituti-professionali,lombardia,LOMBARDIA,221,80811
+istituti-professionali,marche,MARCHE,67,27935
+istituti-professionali,molise,MOLISE,19,7910
+istituti-professionali,piemonte,PIEMONTE,124,45056
+istituti-professionali,puglia,PUGLIA,196,81006
+istituti-professionali,sardegna,SARDEGNA,97,38019
+istituti-professionali,sicilia,SICILIA,266,96933
+istituti-professionali,toscana,TOSCANA,146,56017
+istituti-professionali,umbria,UMBRIA,40,16561
+istituti-professionali,veneto,VENETO,145,53618
+sec-ii-non-indicato,abruzzo,ABRUZZO,38,14442
+sec-ii-non-indicato,basilicata,BASILICATA,25,9832
+sec-ii-non-indicato,calabria,CALABRIA,64,24357
+sec-ii-non-indicato,campania,CAMPANIA,159,57804
+sec-ii-non-indicato,emilia-romagna,EMILIA ROMAGNA,79,28678
+sec-ii-non-indicato,friuli-venezia-g,FRIULI-VENEZIA G.,35,12335
+sec-ii-non-indicato,lazio,LAZIO,117,37896
+sec-ii-non-indicato,liguria,LIGURIA,29,10214
+sec-ii-non-indicato,lombardia,LOMBARDIA,185,59923
+sec-ii-non-indicato,marche,MARCHE,41,15555
+sec-ii-non-indicato,molise,MOLISE,14,5839
+sec-ii-non-indicato,piemonte,PIEMONTE,101,32777
+sec-ii-non-indicato,puglia,PUGLIA,94,35765
+sec-ii-non-indicato,sardegna,SARDEGNA,46,15796
+sec-ii-non-indicato,sicilia,SICILIA,146,48002
+sec-ii-non-indicato,toscana,TOSCANA,93,31916
+sec-ii-non-indicato,umbria,UMBRIA,23,8546
+sec-ii-non-indicato,veneto,VENETO,93,30511
+sec-ii-altro,campania,CAMPANIA,2,915
+sec-ii-altro,lazio,LAZIO,4,2047
+sec-ii-altro,marche,MARCHE,2,1196
+sec-ii-altro,puglia,PUGLIA,1,541
+sec-ii-altro,sardegna,SARDEGNA,1,748
+sec-ii-altro,sicilia,SICILIA,1,706
+sec-ii-altro,umbria,UMBRIA,2,1091
+altro,abruzzo,ABRUZZO,22,7107
+altro,basilicata,BASILICATA,20,5215
+altro,calabria,CALABRIA,59,17781
+altro,campania,CAMPANIA,84,31615
+altro,emilia-romagna,EMILIA ROMAGNA,45,14916
+altro,friuli-venezia-g,FRIULI-VENEZIA G.,21,7446
+altro,lazio,LAZIO,55,15945
+altro,liguria,LIGURIA,21,6859
+altro,lombardia,LOMBARDIA,98,27729
+altro,marche,MARCHE,23,6067
+altro,molise,MOLISE,7,2319
+altro,piemonte,PIEMONTE,54,16684
+altro,puglia,PUGLIA,73,22649
+altro,sardegna,SARDEGNA,41,13145
+altro,sicilia,SICILIA,104,31050
+altro,toscana,TOSCANA,57,14748
+altro,umbria,UMBRIA,15,4038
+altro,veneto,VENETO,58,15939
